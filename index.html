@@ -1,710 +1,469 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Habit Tracker with Export</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Routine Tracker — Day by Day</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
   <style>
     :root{
-      --bg:#0f172a;
-      --panel:#111827;
-      --panel-2:#0b1220;
-      --muted:#94a3b8;
-      --text:#e5e7eb;
-      --accent:#60a5fa;
-      --accent-2:#22c55e;
-      --warn:#f59e0b;
-      --danger:#ef4444;
-      --ring: 0 0 0 2px rgba(96,165,250,.5);
+      --bg-1:#05060a;
+      --bg-2:#0b1020;
+      --neon-a:#7c3aed;
+      --neon-b:#06b6d4;
+      --muted:#9aa3bf;
+      --text:#e6eef8;
+      --success:#14f195;
+      --danger:#ff6b6b;
+      --radius:16px;
     }
     *{box-sizing:border-box}
     body{
-      margin:0; 
-      font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
-      background: radial-gradient(circle at 10% -10%, #172554 5%, transparent 60%),
-                  radial-gradient(circle at 110% 10%, #14532d 5%, transparent 60%),
-                  var(--bg);
-      background-repeat: no-repeat;
-      background-size: cover;
-      background-attachment: fixed;
+      margin:0;
+      font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+      background:linear-gradient(180deg,var(--bg-1),var(--bg-2));
       color:var(--text);
-      min-height:100vh;
-      min-height:100dvh;
+      padding:22px;
+      display:flex;
+      justify-content:center;
     }
-    .container{ max-width:1100px; margin:32px auto; padding:16px; }
-    header{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
-    h1{font-size:28px; margin:0; letter-spacing:.5px}
-    .today-chip{ padding:6px 10px; border-radius:999px; background:rgba(148,163,184,.15); color:var(--muted); font-weight:600; font-size:14px; }
-    .grid{ display:grid; grid-template-columns: 1.2fr .9fr; gap:18px; }
-    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
-    .card{ background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)), var(--panel);
-      border:1px solid rgba(148,163,184,.15); border-radius:16px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
-    }
-    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    input[type="text"], input[type="date"], input[type="time"]{
-      background:#0b1020; color:var(--text); border:1px solid rgba(148,163,184,.2);
-      padding:10px 12px; border-radius:12px; outline:none; width:100%;
-    }
-    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus{ box-shadow: var(--ring); border-color:rgba(96,165,250,.5) }
-    .btn{ cursor:pointer; border:none; border-radius:12px; padding:10px 14px; font-weight:700; color:var(--text); background:var(--accent);
-      transition: transform .05s ease; }
-    .btn:active{ transform: translateY(1px) }
-    .btn.secondary{ background:rgba(148,163,184,.12); color:var(--muted) }
-    .btn.danger{ background:var(--danger) }
-    .btn.small{ padding:6px 10px; font-size:12px; }
-    .stack{ display:flex; flex-direction:column; gap:10px }
+    .wrap{max-width:1200px;width:100%}
 
-    .task{ display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:10px; padding:10px; border:1px solid rgba(148,163,184,.15);
-      border-radius:12px; background:var(--panel-2); }
-    .task.completed{ opacity:.65; text-decoration: line-through; }
-    .task-title{ font-weight:600 }
-    .task .x{ background:transparent; border:none; color:var(--muted); cursor:pointer; font-size:18px; padding:4px 8px }
-    .empty{ color:var(--muted); text-align:center; padding:14px }
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,var(--neon-a),#8b5cf6);
+      display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:18px}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
 
-    .calendar{ user-select:none }
-    .cal-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px }
-    .cal-title{ font-weight:800; font-size:18px }
-    .cal-grid{ display:grid; grid-template-columns: repeat(7, 1fr); gap:6px }
-    .cal-cell{ aspect-ratio:1 / 1; border-radius:12px; border:1px dashed rgba(148,163,184,.15); display:flex; align-items:center; justify-content:center;
-      font-weight:700; color:var(--muted); background:rgba(148,163,184,.05); cursor:pointer; position:relative }
-    .cal-cell .dot{ width:8px; height:8px; border-radius:50%; position:absolute; bottom:6px }
-    .cal-cell.today{ outline:2px solid rgba(96,165,250,.5) }
-    .cal-cell.active{ background:rgba(96,165,250,.12); color:#cfe2ff; border-color:rgba(96,165,250,.4) }
+    .controls{display:flex;gap:10px;align-items:center}
+    .control-btn{
+      width:42px;height:42px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);
+      background:rgba(255,255,255,0.04);backdrop-filter:blur(10px);
+      color:var(--text);cursor:pointer;font-weight:700;font-size:14px;
+    }
+    input[type="date"]{
+      border-radius:10px;padding:8px 12px;background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(8px);
+      color:var(--text);font-weight:600;min-width:160px;
+    }
 
-    .stats{ display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-top:12px; }
-    @media (max-width:640px){ .stats{ grid-template-columns:repeat(2, 1fr) } }
-    .stat-card{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
-      padding:14px; border:1px solid rgba(148,163,184,.15); border-radius:16px; background:var(--panel); position:relative; }
-    .circle{ width:56px; height:56px; border-radius:50%; display:grid; place-items:center; font-weight:900; border:3px solid rgba(239,68,68,.6) }
-    .circle.ok{ border-color: rgba(34,197,94,.6) }
-    .circle.warn{ border-color: rgba(245,158,11,.6) }
-    .circle.bad{ border-color: rgba(239,68,68,.6) }
-    .label{ font-weight:800; text-align:center }
-    .sub{ color:var(--muted); font-size:13px }
-    .dropdown { position: relative; display: inline-block; }
-    .dropdown-content {
-      display: none;
-      position: absolute;
-      background: var(--panel-2);
-      min-width: 140px;
-      border-radius: 8px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
-      z-index: 5;
-      margin-top: 4px;
-      right: 0;
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+    .card{
+      background:rgba(255,255,255,0.02);
+      backdrop-filter:blur(12px);
+      padding:16px;border-radius:var(--radius);
+      border:1px solid rgba(255,255,255,0.06);
+      box-shadow:0 4px 20px rgba(0,0,0,0.4);
     }
-    .dropdown-content a {
-      display: block;
-      padding: 8px 12px;
-      text-align: left;
-      text-decoration: none;
-      color: var(--text);
-      font-size: 13px;
-    }
-    .dropdown-content a:hover { background: var(--panel); }
-    .dropdown:hover .dropdown-content { display: block; }
+
+    .day-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;cursor:pointer}
+    .day-header h2{margin:0;font-size:20px}
+    .percent{font-size:28px;font-weight:700;background:linear-gradient(90deg,var(--neon-b),var(--neon-a));
+      -webkit-background-clip:text;color:transparent}
+    .arrow{font-size:16px;color:var(--muted);margin-left:8px}
+
+    .tasks{display:grid;gap:10px}
+    .task{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;
+      border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);backdrop-filter:blur(6px)}
+    .task .time{font-weight:700}
+    .mark-btn{padding:6px 10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.15);
+      cursor:pointer;color:var(--text);font-weight:600}
+    .done{background:rgba(20,241,149,0.06);border-left:4px solid var(--success)}
+    .notdone{background:rgba(255,107,107,0.06);border-left:4px solid var(--danger)}
+
+    .tabs {display:flex;gap:10px;margin-bottom:12px}
+    .tab-btn{padding:6px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);
+      background:transparent;color:var(--text);cursor:pointer;font-weight:600;font-size:14px}
+    .tab-btn.active{background:linear-gradient(135deg,var(--neon-a),var(--neon-b));color:white}
+
+    .summary .big{font-size:36px;font-weight:900;margin:6px 0}
+    .stat-row{display:flex;justify-content:space-between;padding:8px 0;color:var(--muted);border-top:1px dashed rgba(255,255,255,0.06)}
+    .chart-wrap{height:220px;margin-top:8px}
+    .actions{margin-top:12px;display:flex;gap:10px}
+    .btn{padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);cursor:pointer;background:transparent;color:var(--text);font-weight:700}
+    .btn.primary{border-color:var(--neon-a)}
+    .btn.danger{border-color:var(--danger);color:var(--danger)}
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
-      <h1>Krushang Patel — Task Tracker</h1>
-      <div class="today-chip" id="todayLabel"></div>
+      <div class="brand">
+        <div class="logo">RT</div>
+        <div>
+          <h1>Routine Tracker</h1>
+          <p class="lead">Dark Neon • Day by Day</p>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="prevDay" class="control-btn">◀</button>
+        <input type="date" id="daySelect" />
+        <button id="nextDay" class="control-btn">▶</button>
+      </div>
     </header>
-    <div class="grid">
-      <section class="card stack">
-        <div class="row">
-          <input id="taskInput" type="text" placeholder="Add your task for today…" />
-          <button class="btn" id="addTaskBtn">Add +</button>
-        </div>
-        <div class="row" style="gap:8px">
-          <input id="datePicker" type="date" />
-          <button class="btn secondary" id="goToday">Today</button>
-          <button class="btn danger" id="clearDay">Clear Day</button>
-        </div>
-        <div class="divider"></div>
-        <div class="row" style="justify-content:space-between">
-          <h3 style="margin:0">Tasks for <span id="listDate"></span></h3>
-          <button class="btn secondary" id="toggleAll">Mark All Done</button>
-        </div>
-        <div id="taskList" class="stack"></div>
-        <div class="divider"></div>
 
-        <!-- Stats Cards -->
-        <div class="stats">
-          <div class="stat-card">
-            <div class="circle" id="dayAvg">0%</div>
-            <div class="label">Day Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="weekAvg">0%</div>
-            <div class="label">Week Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="monthAvg">0%</div>
-            <div class="label">Month Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="yearAvg">0%</div>
-            <div class="label">Year Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
+    <main class="grid">
+      <section class="card">
+        <div class="day-header" id="dayHeader">
+          <h2 id="dayTitle">Today</h2>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div id="dayPercent" class="percent">0%</div>
+            <span id="toggleArrow" class="arrow">▼</span>
           </div>
         </div>
+        <div id="tasksList" class="tasks"></div>
       </section>
 
-      <!-- Calendar -->
-      <aside class="card calendar">
-        <div class="cal-header">
-          <button class="btn secondary" id="prevMonth">◀</button>
-          <div class="cal-title" id="calTitle"></div>
-          <button class="btn secondary" id="nextMonth">▶</button>
+      <aside class="card summary">
+        <div class="tabs">
+          <button class="tab-btn active" data-view="daily">Daily</button>
+          <button class="tab-btn" data-view="weekly">Weekly</button>
+          <button class="tab-btn" data-view="monthly">Monthly</button>
+          <button class="tab-btn" data-view="yearly">Yearly</button>
         </div>
-        <div class="muted" style="margin-bottom:6px; display:grid; grid-template-columns:repeat(7,1fr); gap:6px">
-          <div style="text-align:center">Sun</div>
-          <div style="text-align:center">Mon</div>
-          <div style="text-align:center">Tue</div>
-          <div style="text-align:center">Wed</div>
-          <div style="text-align:center">Thu</div>
-          <div style="text-align:center">Fri</div>
-          <div style="text-align:center">Sat</div>
+        <div>
+          <div style="color:var(--muted);font-size:13px" id="overviewLabel">Daily Overview</div>
+          <div id="bigPercent" class="big">0%</div>
         </div>
-        <div class="cal-grid" id="calGrid"></div>
+        <div class="chart-wrap">
+          <canvas id="dayChart"></canvas>
+        </div>
+        <div class="stat-row"><div>Total Done</div><div id="totalDone">0</div></div>
+        <div class="stat-row"><div>Total Not Done</div><div id="totalNot">0</div></div>
+        <div class="actions">
+          <button id="resetDayBtn" class="btn primary">Reset Day</button>
+          <button id="resetAllBtn" class="btn danger">Reset All</button>
+        </div>
       </aside>
-    </div>
+    </main>
   </div>
 
   <script>
-    const lsKey = 'habitTrackerData.v1';
-    const $ = sel => document.querySelector(sel);
+  // --- Day-wise routines ---
+  const mondayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready + Travel"],
+    ["08:00 AM – 03:00 PM","College"],
+    ["03:00 – 03:45 PM","Lunch + Travel"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","Theory of Computation Study"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement Preparation – DSA"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Forex Trading Learning"],
+    ["08:30 – 09:30 PM","Agency – Client Outreach"],
+    ["09:30 – 10:30 PM","Fundamentals of Economics Study"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
 
-    const today = new Date();
-    function fmtDate(d){ return d.toISOString().slice(0,10); }
-    function parseDateKey(key){ return new Date(key + 'T00:00:00'); }
-    function formatDMY(date) {
-      const d = new Date(date);
-      return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  const tuesdayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready + Travel"],
+    ["08:00 AM – 03:00 PM","College – Cloud Computing, AI, TOC Lab + Capstone Lab"],
+    ["03:00 – 03:45 PM","Lunch + Travel"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","Artificial Intelligence Study"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement Preparation – Programming"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Import–Export Learning"],
+    ["08:30 – 09:30 PM","Capstone Project-II Development"],
+    ["09:30 – 10:30 PM","Cloud Computing Revision"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const wednesdayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready + Travel"],
+    ["08:00 AM – 03:00 PM","College – Economics, AI Lab + Cloud Computing"],
+    ["03:00 – 03:45 PM","Lunch + Travel"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","Cloud Computing Study"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement Preparation – Aptitude"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Forex Trading Learning"],
+    ["08:30 – 09:30 PM","Agency – Client Work"],
+    ["09:30 – 10:30 PM","Artificial Intelligence Lab Practice"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const thursdayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready + Travel"],
+    ["08:00 AM – 03:00 PM","College – AI, Cloud Computing Lab + Economics"],
+    ["03:00 – 03:45 PM","Lunch + Travel"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","Theory of Computation – Numericals + Theory"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement Preparation – DSA"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Import–Export Learning"],
+    ["08:30 – 09:30 PM","Capstone Project-II Development"],
+    ["09:30 – 10:30 PM","Cloud Computing Lab Practice"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const fridayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready + Travel"],
+    ["08:00 AM – 03:00 PM","College – AI, TOC + ASB-II"],
+    ["03:00 – 03:45 PM","Lunch + Travel"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","Artificial Intelligence Study"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement – Communication + Interview"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Forex Trading Learning"],
+    ["08:30 – 09:30 PM","Agency – Business Development"],
+    ["09:30 – 10:30 PM","Fundamentals of Economics Revision"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const saturdayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:20 AM","Breakfast"],
+    ["07:20 – 08:00 AM","Get Ready"],
+    ["08:00 AM – 03:00 PM","College / Online Lectures"],
+    ["03:00 – 03:45 PM","Lunch"],
+    ["03:45 – 04:15 PM","Rest"],
+    ["04:15 – 05:45 PM","IT Infrastructure & Management Study"],
+    ["05:45 – 06:00 PM","Break"],
+    ["06:00 – 06:50 PM","Placement – Mock Coding"],
+    ["06:50 – 07:00 PM","Refresh"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 08:30 PM","Import–Export Learning"],
+    ["08:30 – 10:30 PM","Capstone Project-II Development"],
+    ["10:30 – 11:30 PM","Personal Time"],
+    ["11:30 PM – 12:00 AM","Relax + Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const sundayRoutine = [
+    ["06:00 – 06:45 AM","Running"],
+    ["06:45 – 07:00 AM","Freshen Up"],
+    ["07:00 – 07:30 AM","Breakfast"],
+    ["07:30 – 09:30 AM","University Study – Weekly Revision"],
+    ["09:30 – 10:00 AM","Break"],
+    ["10:00 – 11:30 AM","Placement – DSA + Aptitude"],
+    ["11:30 AM – 12:30 PM","Forex / Import–Export Weekly Review"],
+    ["12:30 – 01:30 PM","Lunch"],
+    ["01:30 – 02:30 PM","Rest"],
+    ["02:30 – 04:30 PM","Capstone Project-II Development"],
+    ["04:30 – 05:00 PM","Break"],
+    ["05:00 – 06:30 PM","Agency – Client Work"],
+    ["06:30 – 07:00 PM","Personal Time"],
+    ["07:00 – 07:30 PM","Dinner"],
+    ["07:30 – 09:00 PM","Pending Study + Assignments"],
+    ["09:00 – 10:00 PM","Weekly Planning"],
+    ["10:00 – 11:30 PM","Relax + Personal Time"],
+    ["11:30 PM – 12:00 AM","Sleep Preparation"],
+    ["12:00 AM – 06:00 AM","Sleep"]
+  ];
+
+  const WEEK_MAP = [
+    { name: "Monday", routine: mondayRoutine },
+    { name: "Tuesday", routine: tuesdayRoutine },
+    { name: "Wednesday", routine: wednesdayRoutine },
+    { name: "Thursday", routine: thursdayRoutine },
+    { name: "Friday", routine: fridayRoutine },
+    { name: "Saturday", routine: saturdayRoutine },
+    { name: "Sunday", routine: sundayRoutine }
+  ];
+
+  // ----- main script -----
+  const STORAGE_KEY="routine_tracker_daybyday_v2";
+  let appData={}; try{appData=JSON.parse(localStorage.getItem(STORAGE_KEY))||{}}catch{appData={}};
+  function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(appData));}
+
+  const daySelect=document.getElementById("daySelect");
+  const dayTitle=document.getElementById("dayTitle");
+  const dayPercent=document.getElementById("dayPercent");
+  const tasksList=document.getElementById("tasksList");
+  const prevDayBtn=document.getElementById("prevDay");
+  const nextDayBtn=document.getElementById("nextDay");
+  const bigPercent=document.getElementById("bigPercent");
+  const totalDone=document.getElementById("totalDone");
+  const totalNot=document.getElementById("totalNot");
+  const resetDayBtn=document.getElementById("resetDayBtn");
+  const resetAllBtn=document.getElementById("resetAllBtn");
+  const chartCtx=document.getElementById("dayChart").getContext("2d");
+  const dayHeader=document.getElementById("dayHeader");
+  const toggleArrow=document.getElementById("toggleArrow");
+  const tabs=document.querySelectorAll(".tab-btn");
+  const overviewLabel=document.getElementById("overviewLabel");
+
+  let dayChart=null;
+  let currentDate=new Date();
+  let tasksVisible=true;
+  let currentView="daily";
+
+  tabs.forEach(tab=>{
+    tab.onclick=()=>{
+      tabs.forEach(t=>t.classList.remove("active"));
+      tab.classList.add("active");
+      currentView=tab.dataset.view;
+      overviewLabel.textContent=tab.textContent+" Overview";
+      render();
     }
-    function startOfWeek(d){ const x = new Date(d); x.setDate(x.getDate() - x.getDay()); x.setHours(0,0,0,0); return x; }
-    function startOfMonth(d){ const x = new Date(d); x.setDate(1); x.setHours(0,0,0,0); return x; }
-    function startOfYear(d){ const x = new Date(d); x.setMonth(0,1); x.setHours(0,0,0,0); return x; }
+  });
 
-    function load(){ try{ return JSON.parse(localStorage.getItem(lsKey)) || {}; } catch{ return {}; } }
-    function save(obj){ localStorage.setItem(lsKey, JSON.stringify(obj)); }
-    function getDay(data, key){ if(!data[key]) data[key] = []; return data[key]; }
+  function formatKey(d){return d.toISOString().split("T")[0];}
+  function formatNice(d){return d.toLocaleDateString("en-US",{weekday:"long",day:"numeric",month:"short"});}
+  function computeProgress(arr){if(!arr)return 0;const t=arr.length,d=arr.filter(x=>x==="Done").length;return t?d/t:0;}
 
-    function percentForDay(list){ const total = list.length; return total?Math.round((list.filter(t=>t.done).length/total)*100):0; }
-    function averageBetween(data, fromDate, toDate){
-      let sum=0, days=0;
-      for(let d=new Date(fromDate); d<=toDate; d.setDate(d.getDate()+1)){
-        sum += percentForDay(data[fmtDate(d)]||[]); days++;
-      }
-      return days?Math.round(sum/days):0;
-    }
+  function render(){
+    const key=formatKey(currentDate);
+    const weekday=currentDate.getDay();
+    const routine=WEEK_MAP[weekday===0?6:weekday-1].routine;
+    if(!appData[key]) appData[key]=new Array(routine.length).fill(null);
 
-    let state = { selected: fmtDate(today), calMonth: today.getMonth(), calYear: today.getFullYear() };
+    dayTitle.textContent=formatNice(currentDate);
+    const prog=computeProgress(appData[key]);
+    dayPercent.textContent=Math.round(prog*100)+"%";
 
-    function ringClass(p){ return p>=80?'ok':p>=40?'warn':'bad'; }
+    tasksList.innerHTML="";
+    routine.forEach((slot,i)=>{
+      const status=appData[key][i];
+      const div=document.createElement("div");
+      div.className="task "+(status==="Done"?"done":status==="Not Done"?"notdone":"");
+      div.innerHTML=`<div><div class="time">${slot[0]}</div><small>${slot[1]}</small></div>`;
+      const btn=document.createElement("button");
+      btn.className="mark-btn";
+      btn.textContent=status==="Done"?"Done ✓":status==="Not Done"?"Not Done ✕":"Mark";
+      btn.onclick=()=>{
+        const cur=appData[key][i];
+        const next=cur===null?"Done":(cur==="Done"?"Not Done":null);
+        appData[key][i]=next; save(); render();
+      };
+      div.appendChild(btn); tasksList.appendChild(div);
+    });
 
-    function render(){
-      const data = load();
-      $('#todayLabel').textContent = formatDMY(new Date());
-      $('#listDate').textContent = formatDMY(state.selected);
-      $('#datePicker').value = state.selected;
+    tasksList.style.display=tasksVisible?"grid":"none";
+    toggleArrow.textContent=tasksVisible?"▲":"▼";
+    daySelect.value=key;
 
-      const list = getDay(data, state.selected);
+    // build overview data
+    let lastData=[],done=0,not=0;
 
-      // sort by time (empty time goes last)
-      list.sort((a,b)=>{
-        if(!a.time && !b.time) return 0;
-        if(!a.time) return 1;
-        if(!b.time) return -1;
-        return a.time.localeCompare(b.time);
+    if(currentView==="daily"){
+      routine.forEach((slot,i)=>{
+        let status = appData[key][i];
+        let progress = status === "Done" ? 100 : (status === "Not Done" ? 0 : 0);
+        lastData.push({label: slot[0], progress: progress/100});
+        if(status==="Done") done++;
+        else if(status==="Not Done") not++;
       });
-
-      const wrap = $('#taskList');
-      wrap.innerHTML = '';
-      if(list.length === 0){ wrap.innerHTML='<div class="empty">No tasks yet. Add one above!</div>'; }
-      list.forEach((t,i)=>{
-        const row=document.createElement('div'); row.className='task'+(t.done?' completed':'');
-
-        const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=t.done;
-        cb.addEventListener('change',()=>{t.done=cb.checked;save(data);render();});
-
-        const title=document.createElement('div'); title.className='task-title'; title.textContent=t.title;
-
-        const timeInput=document.createElement('input'); timeInput.type='time'; timeInput.value=t.time||'';
-        timeInput.onchange=()=>{ t.time=timeInput.value; save(data); render(); };
-
-        const del=document.createElement('button'); del.className='x'; del.innerHTML='✕';
-        del.onclick=()=>{list.splice(i,1);save(data);render();};
-
-        row.append(cb,title,timeInput,del); wrap.appendChild(row);
-      });
-
-      renderStats(data);
-      renderCalendar(data);
-    }
-
-    function renderStats(data){
-      const sel = parseDateKey(state.selected);
-      const pDay = percentForDay(data[state.selected]||[]);
-      const pWeek = averageBetween(data,startOfWeek(sel),new Date(startOfWeek(sel).getTime()+6*86400000));
-      const pMonth = averageBetween(data,startOfMonth(sel),new Date(sel.getFullYear(),sel.getMonth()+1,0));
-      const pYear = averageBetween(data,startOfYear(sel),new Date(sel.getFullYear(),11,31));
-
-      $('#dayAvg').textContent=pDay+'%'; $('#dayAvg').className='circle '+ringClass(pDay);
-      $('#weekAvg').textContent=pWeek+'%'; $('#weekAvg').className='circle '+ringClass(pWeek);
-      $('#monthAvg').textContent=pMonth+'%'; $('#monthAvg').className='circle '+ringClass(pMonth);
-      $('#yearAvg').textContent=pYear+'%'; $('#yearAvg').className='circle '+ringClass(pYear);
-    }
-
-    function renderCalendar(data){
-      const year=state.calYear, month=state.calMonth;
-      const firstDay=new Date(year,month,1);
-      const lastDay=new Date(year,month+1,0);
-      $('#calTitle').textContent=firstDay.toLocaleString('default',{month:'long'})+' '+year;
-
-      const grid=$('#calGrid');
-      grid.innerHTML='';
-      const startDay=firstDay.getDay();
-      for(let i=0;i<startDay;i++){
-        const cell=document.createElement('div');cell.className='cal-cell';grid.appendChild(cell);
+    } else if(currentView==="weekly"){
+      for(let i=6;i>=0;i--){
+        const d=new Date(currentDate);d.setDate(d.getDate()-i);
+        const k=formatKey(d);
+        const r=WEEK_MAP[(d.getDay()===0?6:d.getDay()-1)].routine;
+        if(!appData[k]) appData[k]=new Array(r.length).fill(null);
+        let dayDone=appData[k].filter(s=>s==="Done").length;
+        let dayNot=appData[k].filter(s=>s==="Not Done").length;
+        lastData.push({label:d.toLocaleDateString("en-US",{weekday:"short"}),progress:dayDone});
+        done+=dayDone; not+=dayNot;
       }
-      for(let d=1;d<=lastDay.getDate();d++){
-        const cell=document.createElement('div');cell.className='cal-cell';
-        const dateStr=fmtDate(new Date(year,month,d));
-        cell.textContent=d;
-        if(dateStr===fmtDate(today)) cell.classList.add('today');
-        if(dateStr===state.selected) cell.classList.add('active');
-        // Add dot if tasks exist for that day
-        if(data[dateStr] && data[dateStr].length > 0){
-          const dot=document.createElement('div');
-          dot.className='dot';
-          dot.style.background= data[dateStr].some(t=>t.done)?'var(--accent-2)':'var(--accent)';
-          cell.appendChild(dot);
+    } else if(currentView==="monthly"){
+      for(let i=29;i>=0;i--){
+        const d=new Date(currentDate);d.setDate(d.getDate()-i);
+        const k=formatKey(d);
+        const r=WEEK_MAP[(d.getDay()===0?6:d.getDay()-1)].routine;
+        if(!appData[k]) appData[k]=new Array(r.length).fill(null);
+        let dateDone=appData[k].filter(s=>s==="Done").length;
+        let dateNot=appData[k].filter(s=>s==="Not Done").length;
+        lastData.push({label:d.getDate(),progress:dateDone});
+        done+=dateDone; not+=dateNot;
+      }
+    } else if(currentView==="yearly"){
+      for(let m=0;m<12;m++){
+        const d=new Date(currentDate.getFullYear(),m,1);
+        let monthDone=0,monthNot=0;
+        for(let dd=1;dd<=31;dd++){
+          const day=new Date(currentDate.getFullYear(),m,dd);
+          if(day.getMonth()!==m) break;
+          const k=formatKey(day);
+          const r=WEEK_MAP[(day.getDay()===0?6:day.getDay()-1)].routine;
+          if(!appData[k]) appData[k]=new Array(r.length).fill(null);
+          monthDone+=appData[k].filter(s=>s==="Done").length;
+          monthNot+=appData[k].filter(s=>s==="Not Done").length;
         }
-        cell.onclick=()=>{state.selected=dateStr;render();}
-        grid.appendChild(cell);
+        lastData.push({label:d.toLocaleDateString("en-US",{month:"short"}),progress:monthDone});
+        done+=monthDone; not+=monthNot;
       }
     }
 
-    function exportTasks(period){ alert('Export: '+period+' tasks (functionality not implemented)'); }
+    bigPercent.textContent = (done+not>0?Math.round(done/(done+not)*100):0)+"%";
+    totalDone.textContent = done;
+    totalNot.textContent = not;
 
-    // Event bindings
-    $('#addTaskBtn').onclick=()=>{
-      const val=$('#taskInput').value.trim();
-      if(!val) return;
-      const data=load();
-      getDay(data,state.selected).push({title:val,time:''});
-      save(data); $('#taskInput').value=''; render();
-    };
-    $('#datePicker').onchange=()=>{ state.selected=$('#datePicker').value; render(); };
-    $('#goToday').onclick=()=>{ state.selected=fmtDate(today); render(); };
-    $('#clearDay').onclick=()=>{
-      const data=load(); delete data[state.selected]; save(data); render();
-    };
-    $('#toggleAll').onclick=()=>{
-      const data=load(); const list=getDay(data,state.selected);
-      const allDone=list.every(t=>t.done); list.forEach(t=>t.done=!allDone); save(data); render();
-    };
-    $('#prevMonth').onclick=()=>{ state.calMonth--; if(state.calMonth<0){state.calMonth=11;state.calYear--; } render(); };
-    $('#nextMonth').onclick=()=>{ state.calMonth++; if(state.calMonth>11){state.calMonth=0;state.calYear++; } render(); };
-
-    render();
-  </script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Habit Tracker with Export</title>
-  <style>
-    :root{
-      --bg:#0f172a;
-      --panel:#111827;
-      --panel-2:#0b1220;
-      --muted:#94a3b8;
-      --text:#e5e7eb;
-      --accent:#60a5fa;
-      --accent-2:#22c55e;
-      --warn:#f59e0b;
-      --danger:#ef4444;
-      --ring: 0 0 0 2px rgba(96,165,250,.5);
-    }
-    *{box-sizing:border-box}
-    body{
-      margin:0; 
-      font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
-      background: radial-gradient(circle at 10% -10%, #172554 5%, transparent 60%),
-                  radial-gradient(circle at 110% 10%, #14532d 5%, transparent 60%),
-                  var(--bg);
-      background-repeat: no-repeat;
-      background-size: cover;
-      background-attachment: fixed;
-      color:var(--text);
-      min-height:100vh;
-      min-height:100dvh;
-    }
-    .container{ max-width:1100px; margin:32px auto; padding:16px; }
-    header{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
-    h1{font-size:28px; margin:0; letter-spacing:.5px}
-    .today-chip{ padding:6px 10px; border-radius:999px; background:rgba(148,163,184,.15); color:var(--muted); font-weight:600; font-size:14px; }
-    .grid{ display:grid; grid-template-columns: 1.2fr .9fr; gap:18px; }
-    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
-    .card{ background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)), var(--panel);
-      border:1px solid rgba(148,163,184,.15); border-radius:16px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
-    }
-    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    input[type="text"], input[type="date"], input[type="time"]{
-      background:#0b1020; color:var(--text); border:1px solid rgba(148,163,184,.2);
-      padding:10px 12px; border-radius:12px; outline:none; width:100%;
-    }
-    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus{ box-shadow: var(--ring); border-color:rgba(96,165,250,.5) }
-    .btn{ cursor:pointer; border:none; border-radius:12px; padding:10px 14px; font-weight:700; color:var(--text); background:var(--accent);
-      transition: transform .05s ease; }
-    .btn:active{ transform: translateY(1px) }
-    .btn.secondary{ background:rgba(148,163,184,.12); color:var(--muted) }
-    .btn.danger{ background:var(--danger) }
-    .btn.small{ padding:6px 10px; font-size:12px; }
-    .stack{ display:flex; flex-direction:column; gap:10px }
-
-    .task{ display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:10px; padding:10px; border:1px solid rgba(148,163,184,.15);
-      border-radius:12px; background:var(--panel-2); }
-    .task.completed{ opacity:.65; text-decoration: line-through; }
-    .task-title{ font-weight:600 }
-    .task .x{ background:transparent; border:none; color:var(--muted); cursor:pointer; font-size:18px; padding:4px 8px }
-    .empty{ color:var(--muted); text-align:center; padding:14px }
-
-    .calendar{ user-select:none }
-    .cal-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px }
-    .cal-title{ font-weight:800; font-size:18px }
-    .cal-grid{ display:grid; grid-template-columns: repeat(7, 1fr); gap:6px }
-    .cal-cell{ aspect-ratio:1 / 1; border-radius:12px; border:1px dashed rgba(148,163,184,.15); display:flex; align-items:center; justify-content:center;
-      font-weight:700; color:var(--muted); background:rgba(148,163,184,.05); cursor:pointer; position:relative }
-    .cal-cell .dot{ width:8px; height:8px; border-radius:50%; position:absolute; bottom:6px }
-    .cal-cell.today{ outline:2px solid rgba(96,165,250,.5) }
-    .cal-cell.active{ background:rgba(96,165,250,.12); color:#cfe2ff; border-color:rgba(96,165,250,.4) }
-
-    .stats{ display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-top:12px; }
-    @media (max-width:640px){ .stats{ grid-template-columns:repeat(2, 1fr) } }
-    .stat-card{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
-      padding:14px; border:1px solid rgba(148,163,184,.15); border-radius:16px; background:var(--panel); position:relative; }
-    .circle{ width:56px; height:56px; border-radius:50%; display:grid; place-items:center; font-weight:900; border:3px solid rgba(239,68,68,.6) }
-    .circle.ok{ border-color: rgba(34,197,94,.6) }
-    .circle.warn{ border-color: rgba(245,158,11,.6) }
-    .circle.bad{ border-color: rgba(239,68,68,.6) }
-    .label{ font-weight:800; text-align:center }
-    .sub{ color:var(--muted); font-size:13px }
-    .dropdown { position: relative; display: inline-block; }
-    .dropdown-content {
-      display: none;
-      position: absolute;
-      background: var(--panel-2);
-      min-width: 140px;
-      border-radius: 8px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
-      z-index: 5;
-      margin-top: 4px;
-      right: 0;
-    }
-    .dropdown-content a {
-      display: block;
-      padding: 8px 12px;
-      text-align: left;
-      text-decoration: none;
-      color: var(--text);
-      font-size: 13px;
-    }
-    .dropdown-content a:hover { background: var(--panel); }
-    .dropdown:hover .dropdown-content { display: block; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <h1>Krushang Patel — Task Tracker</h1>
-      <div class="today-chip" id="todayLabel"></div>
-    </header>
-    <div class="grid">
-      <section class="card stack">
-        <div class="row">
-          <input id="taskInput" type="text" placeholder="Add your task for today…" />
-          <button class="btn" id="addTaskBtn">Add +</button>
-        </div>
-        <div class="row" style="gap:8px">
-          <input id="datePicker" type="date" />
-          <button class="btn secondary" id="goToday">Today</button>
-          <button class="btn danger" id="clearDay">Clear Day</button>
-        </div>
-        <div class="divider"></div>
-        <div class="row" style="justify-content:space-between">
-          <h3 style="margin:0">Tasks for <span id="listDate"></span></h3>
-          <button class="btn secondary" id="toggleAll">Mark All Done</button>
-        </div>
-        <div id="taskList" class="stack"></div>
-        <div class="divider"></div>
-
-        <!-- Stats Cards -->
-        <div class="stats">
-          <div class="stat-card">
-            <div class="circle" id="dayAvg">0%</div>
-            <div class="label">Day Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="weekAvg">0%</div>
-            <div class="label">Week Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="monthAvg">0%</div>
-            <div class="label">Month Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="circle" id="yearAvg">0%</div>
-            <div class="label">Year Average</div>
-            <div class="sub">completion</div>
-            <div class="dropdown">
-              <button class="btn secondary small">⬇ Export</button>
-              <div class="dropdown-content">
-                <a href="#" onclick="exportTasks('day')">Day Tasks</a>
-                <a href="#" onclick="exportTasks('week')">Week Tasks</a>
-                <a href="#" onclick="exportTasks('month')">Month Tasks</a>
-                <a href="#" onclick="exportTasks('year')">Year Tasks</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Calendar -->
-      <aside class="card calendar">
-        <div class="cal-header">
-          <button class="btn secondary" id="prevMonth">◀</button>
-          <div class="cal-title" id="calTitle"></div>
-          <button class="btn secondary" id="nextMonth">▶</button>
-        </div>
-        <div class="muted" style="margin-bottom:6px; display:grid; grid-template-columns:repeat(7,1fr); gap:6px">
-          <div style="text-align:center">Sun</div>
-          <div style="text-align:center">Mon</div>
-          <div style="text-align:center">Tue</div>
-          <div style="text-align:center">Wed</div>
-          <div style="text-align:center">Thu</div>
-          <div style="text-align:center">Fri</div>
-          <div style="text-align:center">Sat</div>
-        </div>
-        <div class="cal-grid" id="calGrid"></div>
-      </aside>
-    </div>
-  </div>
-
-  <script>
-    const lsKey = 'habitTrackerData.v1';
-    const $ = sel => document.querySelector(sel);
-
-    const today = new Date();
-    function fmtDate(d){ return d.toISOString().slice(0,10); }
-    function parseDateKey(key){ return new Date(key + 'T00:00:00'); }
-    function formatDMY(date) {
-      const d = new Date(date);
-      return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
-    }
-    function startOfWeek(d){ const x = new Date(d); x.setDate(x.getDate() - x.getDay()); x.setHours(0,0,0,0); return x; }
-    function startOfMonth(d){ const x = new Date(d); x.setDate(1); x.setHours(0,0,0,0); return x; }
-    function startOfYear(d){ const x = new Date(d); x.setMonth(0,1); x.setHours(0,0,0,0); return x; }
-
-    function load(){ try{ return JSON.parse(localStorage.getItem(lsKey)) || {}; } catch{ return {}; } }
-    function save(obj){ localStorage.setItem(lsKey, JSON.stringify(obj)); }
-    function getDay(data, key){ if(!data[key]) data[key] = []; return data[key]; }
-
-    function percentForDay(list){ const total = list.length; return total?Math.round((list.filter(t=>t.done).length/total)*100):0; }
-    function averageBetween(data, fromDate, toDate){
-      let sum=0, days=0;
-      for(let d=new Date(fromDate); d<=toDate; d.setDate(d.getDate()+1)){
-        sum += percentForDay(data[fmtDate(d)]||[]); days++;
-      }
-      return days?Math.round(sum/days):0;
-    }
-
-    let state = { selected: fmtDate(today), calMonth: today.getMonth(), calYear: today.getFullYear() };
-
-    function ringClass(p){ return p>=80?'ok':p>=40?'warn':'bad'; }
-
-    function render(){
-      const data = load();
-      $('#todayLabel').textContent = formatDMY(new Date());
-      $('#listDate').textContent = formatDMY(state.selected);
-      $('#datePicker').value = state.selected;
-
-      const list = getDay(data, state.selected);
-
-      // sort by time (empty time goes last)
-      list.sort((a,b)=>{
-        if(!a.time && !b.time) return 0;
-        if(!a.time) return 1;
-        if(!b.time) return -1;
-        return a.time.localeCompare(b.time);
-      });
-
-      const wrap = $('#taskList');
-      wrap.innerHTML = '';
-      if(list.length === 0){ wrap.innerHTML='<div class="empty">No tasks yet. Add one above!</div>'; }
-      list.forEach((t,i)=>{
-        const row=document.createElement('div'); row.className='task'+(t.done?' completed':'');
-
-        const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=t.done;
-        cb.addEventListener('change',()=>{t.done=cb.checked;save(data);render();});
-
-        const title=document.createElement('div'); title.className='task-title'; title.textContent=t.title;
-
-        const timeInput=document.createElement('input'); timeInput.type='time'; timeInput.value=t.time||'';
-        timeInput.onchange=()=>{ t.time=timeInput.value; save(data); render(); };
-
-        const del=document.createElement('button'); del.className='x'; del.innerHTML='✕';
-        del.onclick=()=>{list.splice(i,1);save(data);render();};
-
-        row.append(cb,title,timeInput,del); wrap.appendChild(row);
-      });
-
-      renderStats(data);
-      renderCalendar(data);
-    }
-
-    function renderStats(data){
-      const sel = parseDateKey(state.selected);
-      const pDay = percentForDay(data[state.selected]||[]);
-      const pWeek = averageBetween(data,startOfWeek(sel),new Date(startOfWeek(sel).getTime()+6*86400000));
-      const pMonth = averageBetween(data,startOfMonth(sel),new Date(sel.getFullYear(),sel.getMonth()+1,0));
-      const pYear = averageBetween(data,startOfYear(sel),new Date(sel.getFullYear(),11,31));
-
-      $('#dayAvg').textContent=pDay+'%'; $('#dayAvg').className='circle '+ringClass(pDay);
-      $('#weekAvg').textContent=pWeek+'%'; $('#weekAvg').className='circle '+ringClass(pWeek);
-      $('#monthAvg').textContent=pMonth+'%'; $('#monthAvg').className='circle '+ringClass(pMonth);
-      $('#yearAvg').textContent=pYear+'%'; $('#yearAvg').className='circle '+ringClass(pYear);
-    }
-
-    function renderCalendar(data){
-      const year=state.calYear, month=state.calMonth;
-      const firstDay=new Date(year,month,1);
-      const lastDay=new Date(year,month+1,0);
-      $('#calTitle').textContent=firstDay.toLocaleString('default',{month:'long'})+' '+year;
-
-      const grid=$('#calGrid');
-      grid.innerHTML='';
-      const startDay=firstDay.getDay();
-      for(let i=0;i<startDay;i++){
-        const cell=document.createElement('div');cell.className='cal-cell';grid.appendChild(cell);
-      }
-      for(let d=1;d<=lastDay.getDate();d++){
-        const cell=document.createElement('div');cell.className='cal-cell';
-        const dateStr=fmtDate(new Date(year,month,d));
-        cell.textContent=d;
-        if(dateStr===fmtDate(today)) cell.classList.add('today');
-        if(dateStr===state.selected) cell.classList.add('active');
-        // Add dot if tasks exist for that day
-        if(data[dateStr] && data[dateStr].length > 0){
-          const dot=document.createElement('div');
-          dot.className='dot';
-          dot.style.background= data[dateStr].some(t=>t.done)?'var(--accent-2)':'var(--accent)';
-          cell.appendChild(dot);
+    if(dayChart){
+      dayChart.data.labels = lastData.map(x=>x.label);
+      dayChart.data.datasets[0].data = lastData.map(x=>x.progress);
+      dayChart.update();
+    }else{
+      dayChart = new Chart(chartCtx,{
+        type:"line",
+        data:{
+          labels:lastData.map(x=>x.label),
+          datasets:[{
+            label:"Tasks Done",
+            data:lastData.map(x=>x.progress),
+            borderColor:"#7c3aed",
+            tension:0.3,
+            pointBackgroundColor:"#7c3aed"
+          }]
+        },
+        options:{
+          plugins:{legend:{display:false}},
+          scales:{y:{beginAtZero:true}}
         }
-        cell.onclick=()=>{state.selected=dateStr;render();}
-        grid.appendChild(cell);
-      }
+      });
     }
+  }
 
-    function exportTasks(period){ alert('Export: '+period+' tasks (functionality not implemented)'); }
+  dayHeader.onclick=()=>{tasksVisible=!tasksVisible;render();}
+  daySelect.onchange=e=>{const d=new Date(e.target.value);if(!isNaN(d)){currentDate=d;render();}}
+  prevDayBtn.onclick=()=>{currentDate.setDate(currentDate.getDate()-1);render();}
+  nextDayBtn.onclick=()=>{currentDate.setDate(currentDate.getDate()+1);render();}
+  resetDayBtn.onclick=()=>{if(confirm("Reset this day?")){appData[formatKey(currentDate)]=null;save();render();}}
+  resetAllBtn.onclick=()=>{if(confirm("Reset ALL data?")){appData={};save();render();}}
 
-    // Event bindings
-    $('#addTaskBtn').onclick=()=>{
-      const val=$('#taskInput').value.trim();
-      if(!val) return;
-      const data=load();
-      getDay(data,state.selected).push({title:val,time:''});
-      save(data); $('#taskInput').value=''; render();
-    };
-    $('#datePicker').onchange=()=>{ state.selected=$('#datePicker').value; render(); };
-    $('#goToday').onclick=()=>{ state.selected=fmtDate(today); render(); };
-    $('#clearDay').onclick=()=>{
-      const data=load(); delete data[state.selected]; save(data); render();
-    };
-    $('#toggleAll').onclick=()=>{
-      const data=load(); const list=getDay(data,state.selected);
-      const allDone=list.every(t=>t.done); list.forEach(t =>t.done=!allDone); save(data); render();
-    };
-    $('#prevMonth').onclick=()=>{ state.calMonth--; if(state.calMonth<0){state.calMonth=11;state.calYear--; } render(); };
-    $('#nextMonth').onclick=()=>{ state.calMonth++; if(state.calMonth>11){state.calMonth=0;state.calYear++; } render(); };
-
-    render();
+  render();
   </script>
 </body>
 </html>
